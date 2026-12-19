@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CloudSentinel — Mission Control</title>
+<meta name="description" content="CloudSentinel: an orbital cloud monitoring and self-healing mission control demo. Watch simulated nodes orbit a core, terminate services, and see auto-repair reconstruct them in real time.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#05070f; --line:#1a2740; --line2:#233450;
+  --tx:#dbe7f5; --mu:#7387a1;
+  --cy:#22d3ee; --vi:#a78bfa; --gr:#34d399; --am:#fbbf24; --rd:#fb7185; --bl:#38bdf8;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; min-height:100vh; color:var(--tx);
+  font-family:'DM Sans',system-ui,sans-serif; background:var(--bg);
+  background-image:
+    radial-gradient(1100px 560px at 12% -8%, rgba(34,211,238,.10), transparent 62%),
+    radial-gradient(900px 520px at 96% 4%, rgba(167,139,250,.10), transparent 62%),
+    radial-gradient(900px 620px at 50% 118%, rgba(52,211,153,.07), transparent 62%);
+  -webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:''; position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.55;
+  background-image:
+    linear-gradient(rgba(120,160,220,.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(120,160,220,.055) 1px, transparent 1px);
+  background-size:46px 46px;
+  -webkit-mask-image:radial-gradient(ellipse at 50% 0%, #000 18%, transparent 78%);
+  mask-image:radial-gradient(ellipse at 50% 0%, #000 18%, transparent 78%);
+}
+.app{display:grid; grid-template-columns:236px minmax(0,1fr); min-height:100vh; position:relative; z-index:1}
+
+/* ---------------- rail ---------------- */
+.rail{
+  position:sticky; top:0; height:100vh; display:flex; flex-direction:column;
+  padding:22px 14px; border-right:1px solid var(--line);
+  background:linear-gradient(180deg, rgba(9,15,28,.94), rgba(6,10,20,.94));
+  backdrop-filter:blur(10px); z-index:6;
+}
+.brand{display:flex; gap:11px; align-items:center; padding:2px 8px 32px}
+.brand-mark{
+  width:38px; height:38px; border-radius:12px; flex:none;
+  background:linear-gradient(135deg,#2563eb,#22d3ee);
+  display:grid; place-items:center; box-shadow:0 0 26px rgba(34,211,238,.35);
+}
+.brand b{font:700 16px 'Space Grotesk'; display:block; letter-spacing:.2px}
+.brand small{font:600 8.5px var(--mono); letter-spacing:2px; color:#6c819c}
+.nav-label{font:700 9px var(--mono); letter-spacing:1.8px; color:#5d718c; padding:0 11px 10px}
+.nav-item{
+  display:flex; align-items:center; gap:11px; color:#8fa3bc; text-decoration:none;
+  padding:11px 11px; border-radius:10px; font-size:12.5px; margin:2px 0;
+  border:1px solid transparent; transition:.15s;
+}
+.nav-item svg{width:15px; height:15px; flex:none; opacity:.85}
+.nav-item:hover{background:#101c2e; color:#dbeaf9}
+.nav-item.active{background:#12233a; color:#eaf6ff; border-color:#1d3450; box-shadow:inset 2px 0 var(--cy)}
+.rail-foot{
+  margin-top:auto; border:1px solid var(--line2); border-radius:12px; padding:12px 13px;
+  font-size:11px; color:#b6c5d9; background:rgba(16,28,48,.5);
+}
+.rail-foot .live{display:flex; align-items:center; gap:8px; font-weight:600}
+.rail-foot i{width:7px; height:7px; border-radius:50%; background:var(--gr); box-shadow:0 0 10px var(--gr); animation:pulse 1.8s infinite}
+.rail-foot small{display:block; color:#6c819c; margin-top:7px; font-size:10px}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* ---------------- main ---------------- */
+.main{padding:0 30px 44px; min-width:0}
+.topbar{
+  min-height:84px; display:flex; align-items:center; justify-content:space-between;
+  gap:14px; border-bottom:1px solid var(--line); margin-bottom:22px; flex-wrap:wrap; padding:14px 0;
+}
+.eyebrow{font:600 9px var(--mono); letter-spacing:1.7px; color:#5f7characters}
+.eyebrow{color:#5f7590}
+.topbar h1{font:600 22px 'Space Grotesk'; margin:5px 0 0; letter-spacing:.2px}
+.top-actions{display:flex; align-items:center; gap:9px; flex-wrap:wrap}
+.clock{
+  font:600 12px var(--mono); color:#9fb6d4; border:1px solid var(--line2);
+  border-radius:10px; padding:8px 12px; background:rgba(14,24,40,.7); letter-spacing:.6px;
+}
+
+/* ---------------- buttons / pills ---------------- */
+.btn{
+  font:600 11px 'DM Sans'; padding:8px 12px; border-radius:9px; cursor:pointer;
+  border:1px solid var(--line2); background:#101c30; color:#b8cdea; transition:.15s;
+  display:inline-flex; align-items:center; gap:6px;
+}
+.btn:hover{background:#16263f; border-color:#2f4a6e; color:#fff}
+.btn.primary{background:linear-gradient(135deg,#0e7490,#0891b2); border-color:#0891b2; color:#fff; box-shadow:0 0 20px rgba(34,211,238,.25)}
+.btn.primary:hover{filter:brightness(1.15)}
+.btn.danger{color:#fda4af; border-color:rgba(251,113,133,.35)}
+.btn.danger:hover{background:rgba(251,113,133,.14); border-color:rgba(251,113,133,.6)}
+.btn.icon{padding:8px 10px; font-size:13px}
+.btn.on{background:rgba(52,211,153,.12); border-color:rgba(52,211,153,.4); color:#6ee7b7}
+.mini{
+  font:600 10px 'DM Sans'; padding:5px 8px; border-radius:7px; cursor:pointer;
+  border:1px solid var(--line2); background:#0e1a2c; color:#9fb6d4; transition:.15s;
+}
+.mini:hover{background:#16263f; color:#fff; border-color:#2f4a6e}
+.mini.danger{color:#fda4af; border-color:rgba(251,113,133,.3)}
+.pill{
+  font:600 9.5px var(--mono); letter-spacing:.7px; text-transform:uppercase;
+  padding:4px 9px; border-radius:20px; border:1px solid; white-space:nowrap;
+}
+.pill.healthy{color:#6ee7b7; background:rgba(52,211,153,.10); border-color:rgba(52,211,153,.3)}
+.pill.warn{color:#fcd34d; background:rgba(251,191,36,.10); border-color:rgba(251,191,36,.3)}
+.pill.critical,.pill.down{color:#fda4af; background:rgba(251,113,133,.12); border-color:rgba(251,113,133,.35)}
+.pill.healing{color:#7dd3fc; background:rgba(56,189,248,.12); border-color:rgba(56,189,248,.35)}
+
+/* ---------------- panels ---------------- */
+.panel{
+  position:relative; overflow:hidden; border-radius:18px; padding:18px;
+  background:linear-gradient(180deg, rgba(13,22,38,.92), rgba(8,14,26,.92));
+  border:1px solid var(--line);
+}
+.panel::before{
+  content:''; position:absolute; inset:0; border-radius:18px; pointer-events:none;
+  background:linear-gradient(180deg, rgba(120,200,255,.06), transparent 34%);
+}
+.panel-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; position:relative; z-index:1}
+.panel-head h3{font:600 13px 'Space Grotesk'; letter-spacing:.4px; margin:0}
+.panel-head .hint{font:500 9.5px var(--mono); color:#61748e; letter-spacing:.8px}
+
+/* ---------------- hero ---------------- */
+.hero{display:grid; grid-template-columns:minmax(0,1.62fr) minmax(280px,1fr); gap:16px; margin-bottom:16px}
+.orbit-panel{position:relative; height:540px; padding:0; border-radius:18px; overflow:hidden}
+#orbit{width:100%; height:100%; display:block}
+.orbit-panel::after{
+  content:''; position:absolute; inset:0; pointer-events:none; border-radius:18px;
+  background:repeating-linear-gradient(0deg, rgba(120,200,255,.028) 0 1px, transparent 1px 4px);
+}
+.orbit-hud{position:absolute; inset:0; padding:18px; display:flex; flex-direction:column; justify-content:space-between; pointer-events:none; z-index:2}
+.orbit-hud .tag{font:700 9px var(--mono); letter-spacing:1.8px; color:#63d6ef}
+.orbit-hud .sub{font:500 10px var(--mono); color:#6d829c; margin-top:5px; letter-spacing:.6px}
+.legend{display:flex; gap:14px; flex-wrap:wrap}
+.legend span{display:flex; align-items:center; gap:6px; font:600 9px var(--mono); letter-spacing:.9px; color:#8297b0}
+.legend i{width:7px; height:7px; border-radius:50%; display:block}
+
+.side-col{display:flex; flex-direction:column; gap:16px; min-width:0}
+
+/* health ring */
+.health{display:flex; gap:16px; align-items:center}
+.ring-wrap{position:relative; width:110px; height:110px; flex:none}
+.ring-wrap svg{width:100%; height:100%; transform:rotate(-90deg)}
+.ring-track{fill:none; stroke:rgba(255,255,255,.07); stroke-width:8}
+.ring-val{
+  fill:none; stroke:var(--gr); stroke-width:8; stroke-linecap:round;
+  stroke-dasharray:314.16; stroke-dashoffset:0;
+  transition:stroke-dashoffset .6s cubic-bezier(.3,.9,.3,1), stroke .4s;
+  filter:drop-shadow(0 0 8px rgba(52,211,153,.5));
+}
+.ring-num{position:absolute; inset:0; display:grid; place-content:center; text-align:center}
+.ring-num b{font:700 25px 'Space Grotesk'; display:block; line-height:1}
+.ring-num small{font:600 7.5px var(--mono); letter-spacing:1.4px; color:#6d829c}
+.health-copy h3{font:600 12px 'Space Grotesk'; margin:0 0 6px}
+.health-copy p{font-size:11px; color:#8497af; margin:0; line-height:1.5}
+
+/* selected node */
+.sel-head{display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:15px}
+.sel-name{font:600 16px 'Space Grotesk'; letter-spacing:.2px}
+.sel-meta{font:500 9.5px var(--mono); color:#6d829c; margin-top:4px; letter-spacing:.7px}
+.gauges{display:flex; gap:14px; align-items:center; margin-bottom:16px}
+.gauge{
+  width:78px; height:78px; border-radius:50%; flex:none; position:relative;
+  background:conic-gradient(var(--c) calc(var(--p) * 1%), rgba(255,255,255,.06) 0);
+  display:grid; place-items:center; transition:background .4s;
+}
+.gauge::after{content:''; position:absolute; inset:7px; border-radius:50%; background:#0a1322}
+.gauge-in{position:relative; z-index:1; text-align:center; line-height:1.15}
+.gauge-in b{font:600 16px var(--mono); display:block}
+.gauge-in small{font:600 7.5px var(--mono); letter-spacing:1.2px; color:#6d829c}
+.sel-note{min-width:0}
+.sel-note span{display:block; font:600 11px 'DM Sans'; color:#b9cde6}
+.sel-note small{display:block; font-size:10px; color:#6d829c; margin-top:4px}
+.sel-actions{display:flex; gap:8px; position:relative; z-index:1}
+
+/* heal queue */
+.queue-list{display:flex; flex-direction:column; gap:10px; max-height:196px; overflow:auto; position:relative; z-index:1}
+.q-item{display:flex; align-items:center; gap:11px}
+.q-name{font:600 11px 'DM Sans'; min-width:88px; color:#cfe0f2}
+.q-bar{flex:1; height:5px; border-radius:6px; background:#1b2a41; overflow:hidden}
+.q-bar i{display:block; height:100%; border-radius:6px; background:linear-gradient(90deg,#0ea5e9,#22d3ee); box-shadow:0 0 10px rgba(34,211,238,.5); transition:width .8s linear}
+.q-time{font:600 10px var(--mono); color:#7dd3fc; min-width:26px; text-align:right}
+.empty{padding:18px; text-align:center; color:#647a95; font-size:11.5px; font-style:italic}
+
+/* ---------------- stats ---------------- */
+.stats{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:16px}
+.stat{
+  position:relative
